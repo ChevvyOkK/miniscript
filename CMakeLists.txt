@@ -30,12 +30,23 @@ function(ms_enable_warnings target)
   endif()
 endfunction()
 
+# The tree-walker recurses on the native stack; MSVC's default 1 MB is too small
+# for the 500-call depth limit, so executables get 8 MB like Linux has by default.
+function(ms_enable_big_stack target)
+  if(MSVC)
+    target_link_options(${target} PRIVATE /STACK:8388608)
+  endif()
+endfunction()
+
 add_library(miniscript_core STATIC
   src/ast_printer.cpp
   src/diagnostic.cpp
   src/format.cpp
+  src/interpreter.cpp
   src/lexer.cpp
   src/parser.cpp
+  src/stdlib.cpp
+  src/value.cpp
 )
 target_include_directories(miniscript_core PUBLIC src)
 ms_enable_warnings(miniscript_core)
@@ -43,6 +54,7 @@ ms_enable_warnings(miniscript_core)
 add_executable(miniscript src/main.cpp)
 target_link_libraries(miniscript PRIVATE miniscript_core)
 ms_enable_warnings(miniscript)
+ms_enable_big_stack(miniscript)
 
 enable_testing()
 add_subdirectory(tests)
