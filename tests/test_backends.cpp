@@ -82,7 +82,7 @@ TEST_CASE("programs print the same output on both backends") {
         {"print len(\"abc\"); print len([1, 2]); print len({a: 1}); print keys({b: 1, a: 2}); print str(1.5) + str(true);",
          "3\n2\n1\n[\"a\", \"b\"]\n1.5true\n"},
         {"print num(\"2.5\") + 1; print num(\"abc\"); print num(\" 1\"); print range(2, 5); print range(3, 3);",
-         "3.5\nnil\n[2, 3, 4]\n[]\n"},
+         "3.5\nnil\nnil\n[2, 3, 4]\n[]\n"},
         // upvalues shared between sibling closures, and nested capture through two levels
         {"fn make() { let n = 0; let inc = fn() { n = n + 1; }; let get = fn() { return n; }; inc(); inc(); return get; }"
          "print make()();",
