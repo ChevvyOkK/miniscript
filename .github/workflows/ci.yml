@@ -70,7 +70,8 @@ jobs:
           lscpu | grep -E "Model name|^CPU\(s\)|Thread|MHz" || true
           grep MemTotal /proc/meminfo
       - name: Run benchmarks
-        run: ./build/miniscript_bench 3 | tee bench.md
+        shell: bash
+        run: ./build/bench/miniscript_bench 3 | tee bench.md
       - name: Publish results to the job summary
         run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
