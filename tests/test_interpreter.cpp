@@ -258,7 +258,9 @@ TEST_CASE("runtime error rendering has a snippet and a stack trace") {
 }
 
 TEST_CASE("printing deeply nested or self-containing lists terminates") {
-    CHECK(run("let a = []; push(a, a); print a;") == "[[[[[[[[[...]]]]]]]]]\n");
+    // The cycle is cut at the end of the program: the tree-walker uses reference counting
+    // and cannot reclaim a list that contains itself.
+    CHECK(run("let a = []; push(a, a); print a; a[0] = nil;") == "[[[[[[[[[...]]]]]]]]]\n");
 }
 
 TEST_CASE("break and continue in while and for loops") {
