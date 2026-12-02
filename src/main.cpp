@@ -3,23 +3,27 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "ast_printer.hpp"
 #include "diagnostic.hpp"
+#include "interpreter.hpp"
 #include "lexer.hpp"
 #include "parser.hpp"
 
 namespace {
 
+constexpr int kExitOk = 0;
 constexpr int kExitUsage = 64;
 constexpr int kExitDataErr = 65;
 constexpr int kExitNoInput = 66;
+constexpr int kExitSoftware = 70;
 
-enum class Mode { Ast, Tokens };
+enum class Mode { Run, Ast, Tokens };
 
 void printUsage() {
     std::cerr << "usage: miniscript [--tokens | --ast] [file.ms]\n"
-                 "  with a file: process it\n"
+                 "  with a file: run it (--tokens / --ast print tokens / syntax tree instead)\n"
                  "  without:     start the REPL (type :quit to leave)\n";
 }
 
@@ -31,32 +35,45 @@ void reportDiagnostics(const std::vector<ms::Diagnostic>& diagnostics, const std
     std::cerr << diagnostics.size() << (diagnostics.size() == 1 ? " error" : " errors") << " found\n";
 }
 
-// Returns true on success.
-bool process(const std::string& source, const std::string& name, Mode mode) {
-    if (mode == Mode::Tokens) {
-        const ms::LexResult result = ms::lex(source);
-        if (!result.diagnostics.empty()) {
-            reportDiagnostics(result.diagnostics, source, name);
-            return false;
-        }
-        for (const ms::Token& t : result.tokens) {
-            std::cout << t.span.line << ':' << t.span.column << '\t' << ms::tokenTypeName(t.type);
-            if (t.type == ms::TokenType::Identifier || t.type == ms::TokenType::Number) {
-                std::cout << '\t' << t.lexeme;
-            } else if (t.type == ms::TokenType::String) {
-                std::cout << '\t' << t.text;
-            }
-            std::cout << '\n';
-        }
-        return true;
-    }
-    const ms::ParseResult result = ms::parse(source);
+int dumpTokens(const std::string& source, const std::string& name) {
+    const ms::LexResult result = ms::lex(source);
     if (!result.diagnostics.empty()) {
         reportDiagnostics(result.diagnostics, source, name);
-        return false;
+        return kExitDataErr;
     }
-    std::cout << ms::dump(result.program) << '\n';
-    return true;
+    for (const ms::Token& t : result.tokens) {
+        std::cout << t.span.line << ':' << t.span.column << '\t' << ms::tokenTypeName(t.type);
+        if (t.type == ms::TokenType::Identifier || t.type == ms::TokenType::Number) {
+            std::cout << '\t' << t.lexeme;
+        } else if (t.type == ms::TokenType::String) {
+            std::cout << '\t' << t.text;
+        }
+        std::cout << '\n';
+    }
+    return kExitOk;
+}
+
+// Processes one complete source text and returns the process exit code.
+int process(const std::string& source, const std::string& name, Mode mode, ms::Interpreter& interpreter) {
+    if (mode == Mode::Tokens) {
+        return dumpTokens(source, name);
+    }
+    const ms::ParseResult parsed = ms::parse(source);
+    if (!parsed.diagnostics.empty()) {
+        reportDiagnostics(parsed.diagnostics, source, name);
+        return kExitDataErr;
+    }
+    if (mode == Mode::Ast) {
+        std::cout << ms::dump(parsed.program) << '\n';
+        return kExitOk;
+    }
+    try {
+        interpreter.run(parsed.program);
+    } catch (const ms::RuntimeError& error) {
+        std::cerr << ms::renderRuntimeError(error, source, name);
+        return kExitSoftware;
+    }
+    return kExitOk;
 }
 
 int runFile(const std::string& path, Mode mode) {
@@ -67,26 +84,56 @@ int runFile(const std::string& path, Mode mode) {
     }
     std::ostringstream buffer;
     buffer << in.rdbuf();
-    return process(buffer.str(), path, mode) ? 0 : kExitDataErr;
+    ms::Interpreter interpreter(std::cout);
+    return process(buffer.str(), path, mode, interpreter);
+}
+
+// A REPL line may omit the final ';' ("1 + 2" works).
+std::string completeLine(std::string line) {
+    const std::size_t last = line.find_last_not_of(" \t\r");
+    if (last != std::string::npos && line[last] != ';' && line[last] != '}') {
+        line += ';';
+    }
+    return line;
 }
 
 int runRepl(Mode mode) {
-    std::cout << "MiniScript REPL (parser only for now). :quit to exit.\n";
+    std::cout << "MiniScript REPL. One statement per line; :quit to exit.\n";
+    ms::Interpreter interpreter(std::cout);
     std::string line;
     for (;;) {
         std::cout << "> " << std::flush;
         if (!std::getline(std::cin, line) || line == ":quit") {
             break;
         }
-        process(line, "<repl>", mode);
+        const std::string source = completeLine(line);
+        if (mode != Mode::Run) {
+            process(source, "<repl>", mode, interpreter);
+            continue;
+        }
+        const ms::ParseResult parsed = ms::parse(source);
+        if (!parsed.diagnostics.empty()) {
+            reportDiagnostics(parsed.diagnostics, source, "<repl>");
+            continue;
+        }
+        try {
+            const std::optional<ms::Value> value = interpreter.run(parsed.program);
+            if (value && !std::holds_alternative<ms::Nil>(*value)) {
+                std::cout << ms::repr(*value) << '\n';
+            }
+        } catch (const ms::RuntimeError& error) {
+            // Functions may come from earlier lines, so a snippet is only reliable at top level.
+            const std::string_view snippetSource = error.trace.size() == 1 ? std::string_view(source) : std::string_view();
+            std::cerr << ms::renderRuntimeError(error, snippetSource, "<repl>");
+        }
     }
-    return 0;
+    return kExitOk;
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
-    Mode mode = Mode::Ast;
+    Mode mode = Mode::Run;
     const char* file = nullptr;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--tokens") == 0) {
