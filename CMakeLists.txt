@@ -26,6 +26,11 @@ function(ms_enable_warnings target)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
     if(MS_WERROR)
       target_compile_options(${target} PRIVATE -Werror)
+      if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        # GCC 15 reports false positives inside std::variant's move constructor
+        # (a variant holding std::string); keep the warning visible but not fatal.
+        target_compile_options(${target} PRIVATE -Wno-error=maybe-uninitialized)
+      endif()
     endif()
   endif()
 endfunction()
