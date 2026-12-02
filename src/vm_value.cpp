@@ -1,5 +1,7 @@
 #include "vm_value.hpp"
 
+#include <algorithm>
+
 #include "bytecode.hpp"
 #include "format.hpp"
 
@@ -79,21 +81,101 @@ std::string render(const VValue& v, bool quoteStrings, int depth) {
 
 }  // namespace
 
+namespace {
+
+void destroyObject(Obj* obj) {
+    switch (obj->type) {
+        case ObjType::String: delete static_cast<ObjString*>(obj); break;
+        case ObjType::List: delete static_cast<ObjList*>(obj); break;
+        case ObjType::Map: delete static_cast<ObjMap*>(obj); break;
+        case ObjType::Function: delete static_cast<ObjFunction*>(obj); break;
+        case ObjType::Closure: delete static_cast<ObjClosure*>(obj); break;
+        case ObjType::Upvalue: delete static_cast<ObjUpvalue*>(obj); break;
+        case ObjType::Native: delete static_cast<ObjNative*>(obj); break;
+    }
+}
+
+}  // namespace
+
 Heap::~Heap() {
     Obj* obj = objects_;
     while (obj != nullptr) {
         Obj* next = obj->next;
-        switch (obj->type) {
-            case ObjType::String: delete static_cast<ObjString*>(obj); break;
-            case ObjType::List: delete static_cast<ObjList*>(obj); break;
-            case ObjType::Map: delete static_cast<ObjMap*>(obj); break;
-            case ObjType::Function: delete static_cast<ObjFunction*>(obj); break;
-            case ObjType::Closure: delete static_cast<ObjClosure*>(obj); break;
-            case ObjType::Upvalue: delete static_cast<ObjUpvalue*>(obj); break;
-            case ObjType::Native: delete static_cast<ObjNative*>(obj); break;
-        }
+        destroyObject(obj);
         obj = next;
     }
+}
+
+void Heap::mark(Obj* obj) {
+    if (obj == nullptr || obj->marked) {
+        return;
+    }
+    obj->marked = true;
+    gray_.push_back(obj);
+}
+
+// Marks everything that obj points to.
+void Heap::blacken(Obj* obj) {
+    switch (obj->type) {
+        case ObjType::String:
+        case ObjType::Native:
+            break;
+        case ObjType::List:
+            for (const VValue& item : static_cast<ObjList*>(obj)->items) {
+                mark(item);
+            }
+            break;
+        case ObjType::Map:
+            for (const auto& entry : static_cast<ObjMap*>(obj)->entries) {
+                mark(entry.second);
+            }
+            break;
+        case ObjType::Function:
+            for (const VValue& c : static_cast<ObjFunction*>(obj)->chunk.constants) {
+                mark(c);
+            }
+            break;
+        case ObjType::Closure: {
+            ObjClosure* closure = static_cast<ObjClosure*>(obj);
+            mark(closure->function);
+            for (ObjUpvalue* up : closure->upvalues) {
+                mark(up);
+            }
+            break;
+        }
+        case ObjType::Upvalue:
+            // The value of an open upvalue lives on the VM stack, which is a root.
+            mark(static_cast<ObjUpvalue*>(obj)->closed);
+            break;
+    }
+}
+
+void Heap::sweep() {
+    Obj** link = &objects_;
+    while (*link != nullptr) {
+        Obj* obj = *link;
+        if (obj->marked) {
+            obj->marked = false;
+            link = &obj->next;
+        } else {
+            *link = obj->next;
+            destroyObject(obj);
+            --count_;
+        }
+    }
+}
+
+void Heap::collect(const std::function<void(Heap&)>& markRoots) {
+    markRoots(*this);
+    while (!gray_.empty()) {
+        Obj* obj = gray_.back();
+        gray_.pop_back();
+        blacken(obj);
+    }
+    sweep();
+    allocatedSinceGc_ = 0;
+    nextGc_ = std::max<std::size_t>(1024, count_ * 2);
+    ++collections_;
 }
 
 bool isTruthy(const VValue& v) {

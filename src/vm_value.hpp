@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <utility>
 #include <string>
@@ -131,6 +132,25 @@ public:
     }
 
     std::size_t objectCount() const { return count_; }
+    std::size_t collections() const { return collections_; }
+
+    // Stress mode: a collection is requested after every allocation. Used by tests and CI
+    // to flush out objects that are reachable but not registered as roots.
+    void setStress(bool on) { stress_ = on; }
+
+    // The VM asks this at instruction boundaries, where every live value is in a root.
+    bool shouldCollect() const { return stress_ ? allocatedSinceGc_ > 0 : count_ >= nextGc_; }
+
+    // Mark-and-sweep. markRoots must call mark() for every root; everything not
+    // reachable from them is freed.
+    void collect(const std::function<void(Heap&)>& markRoots);
+
+    void mark(Obj* obj);
+    void mark(const VValue& value) {
+        if (value.isObj()) {
+            mark(value.as.obj);
+        }
+    }
 
 private:
     template <class T, class... Args>
@@ -139,11 +159,20 @@ private:
         obj->next = objects_;
         objects_ = obj;
         ++count_;
+        ++allocatedSinceGc_;
         return obj;
     }
 
+    void blacken(Obj* obj);
+    void sweep();
+
     Obj* objects_ = nullptr;
     std::size_t count_ = 0;
+    std::size_t nextGc_ = 1024;
+    std::size_t allocatedSinceGc_ = 0;
+    std::size_t collections_ = 0;
+    bool stress_ = false;
+    std::vector<Obj*> gray_;  // marked objects whose children are not yet marked
 };
 
 bool isTruthy(const VValue& v);
