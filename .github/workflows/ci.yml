@@ -55,3 +55,25 @@ jobs:
             echo "== $f"
             ./build/miniscript --backend=vm --gc-stress "$f" | diff - "${f%.ms}.out"
           done
+
+  benchmarks:
+    name: benchmarks (tree-walker vs VM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Runner hardware
+        run: |
+          lscpu | grep -E "Model name|^CPU\(s\)|Thread|MHz" || true
+          grep MemTotal /proc/meminfo
+      - name: Run benchmarks
+        run: ./build/miniscript_bench 3 | tee bench.md
+      - name: Publish results to the job summary
+        run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-results
+          path: bench.md
