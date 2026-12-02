@@ -14,8 +14,12 @@ add_executable(miniscript_tests
   test_main.cpp
   test_lexer.cpp
   test_parser.cpp
+  test_interpreter.cpp
+  test_golden.cpp
 )
 target_link_libraries(miniscript_tests PRIVATE miniscript_core doctest::doctest)
+ms_enable_big_stack(miniscript_tests)
+target_compile_definitions(miniscript_tests PRIVATE MS_EXAMPLES_DIR="${CMAKE_SOURCE_DIR}/examples")
 # Warnings are on for the tests too, but not fatal: doctest's own header is not ours to police.
 if(MSVC)
   target_compile_options(miniscript_tests PRIVATE /W4 /utf-8)
