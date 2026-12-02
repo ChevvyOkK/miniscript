@@ -7,7 +7,7 @@
 - Пробелы и переводы строк ничего не значат. Инструкции заканчиваются `;`.
 - Комментарий: `//` до конца строки.
 - Идентификатор: `[A-Za-z_][A-Za-z0-9_]*`.
-- Ключевые слова: `let fn if else while for in return true false nil and or print`.
+- Ключевые слова: `let fn if else while for in return break continue true false nil and or print`.
 - Число: `123`, `3.14` (всегда `double`). Запись `1.` или `.5` не допускается; `12abc` является ошибкой.
 - Строка: `"..."` на одной строке. Экранирования: `\n \t \r \0 \" \\`.
 
@@ -36,13 +36,15 @@ fnDecl      = "fn" IDENT function ;
 function    = "(" [ IDENT { "," IDENT } ] ")" block ;
 
 statement   = exprStmt | printStmt | ifStmt | whileStmt | forStmt
-            | returnStmt | block ;
+            | returnStmt | breakStmt | continueStmt | block ;
 exprStmt    = expression ";" ;
 printStmt   = "print" expression ";" ;
 ifStmt      = "if" expression block [ "else" ( ifStmt | block ) ] ;
 whileStmt   = "while" expression block ;
 forStmt     = "for" IDENT "in" expression block ;
 returnStmt  = "return" [ expression ] ";" ;
+breakStmt   = "break" ";" ;
+continueStmt = "continue" ";" ;
 block       = "{" { declaration } "}" ;
 
 expression  = assignment ;
@@ -84,7 +86,7 @@ index       = postfix, оканчивающийся на "[" expression "]" ил
 - `for x in e { }` перебирает список (элементы), строку (символы-байты как строки длины 1) или словарь (ключи по возрастанию).
 - Индексирование списка и строки начинается с 0; индекс обязан быть целым числом в диапазоне, иначе ошибка. Отсутствующий ключ словаря даёт `nil`.
 - Глубина вызовов ограничена 500; превышение даёт ошибку времени выполнения со стеком вызовов.
-- Нет `break` и `continue`: выйти из цикла внутри функции можно через `return`.
+- `break` выходит из ближайшего цикла, `continue` переходит к следующей итерации. Вне цикла (в том числе в функции, объявленной внутри цикла) это синтаксическая ошибка.
 
 ## Стандартная библиотека
 
