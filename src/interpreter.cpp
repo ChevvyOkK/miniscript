@@ -54,10 +54,14 @@ bool isOrdering(BinaryOp op) {
 
 class Interpreter::Impl {
 public:
-    explicit Impl(std::ostream& out) : out_(out), globals_(std::make_shared<Environment>()) {}
+    explicit Impl(std::ostream& out) : out_(out), globals_(std::make_shared<Environment>(nullptr, &registry_)) {}
 
-    // Closures stored in the global scope point back at it; break that cycle on shutdown.
-    ~Impl() { globals_->vars.clear(); }
+    // Closures stored in the scope they captured form reference cycles; break them on shutdown.
+    // (Cycles made by the program itself, such as a list containing itself, are not covered.)
+    ~Impl() {
+        globals_->vars.clear();
+        registry_.breakCycles();
+    }
 
     Impl(const Impl&) = delete;
     Impl& operator=(const Impl&) = delete;
@@ -151,7 +155,7 @@ private:
     }
 
     Flow execNode(const BlockStmt& n, const EnvPtr& env) {
-        return execBlock(n.body, std::make_shared<Environment>(env));
+        return execBlock(n.body, std::make_shared<Environment>(env, &registry_));
     }
 
     Flow execNode(const IfStmt& n, const EnvPtr& env) {
@@ -180,7 +184,7 @@ private:
     // Each iteration gets a fresh scope holding the loop variable, so closures
     // created in the body capture that iteration's value.
     Flow iterate(const ForStmt& n, const EnvPtr& env, Value item) {
-        auto loopEnv = std::make_shared<Environment>(env);
+        auto loopEnv = std::make_shared<Environment>(env, &registry_);
         loopEnv->define(n.variable, std::move(item));
         return exec(*n.body, loopEnv);
     }
@@ -403,7 +407,7 @@ private:
             }
             callStack_.push_back(TraceFrame{name, span});
             const CallGuard guard(callStack_);
-            auto scope = std::make_shared<Environment>(closure.env);
+            auto scope = std::make_shared<Environment>(closure.env, &registry_);
             for (std::size_t i = 0; i < fn.params.size(); ++i) {
                 scope->define(fn.params[i], std::move(args[i]));
             }
@@ -510,6 +514,7 @@ private:
     }
 
     std::ostream& out_;
+    EnvRegistry registry_;  // declared before globals_: outlives every scope
     EnvPtr globals_;
     std::vector<TraceFrame> callStack_;
     Value returnValue_;
