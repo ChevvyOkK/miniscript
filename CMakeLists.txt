@@ -45,6 +45,8 @@ endfunction()
 
 add_library(miniscript_core STATIC
   src/ast_printer.cpp
+  src/compiler.cpp
+  src/engine.cpp
   src/diagnostic.cpp
   src/format.cpp
   src/interpreter.cpp
@@ -52,6 +54,8 @@ add_library(miniscript_core STATIC
   src/parser.cpp
   src/stdlib.cpp
   src/value.cpp
+  src/vm.cpp
+  src/vm_value.cpp
 )
 target_include_directories(miniscript_core PUBLIC src)
 ms_enable_warnings(miniscript_core)
