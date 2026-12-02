@@ -67,3 +67,4 @@ ms_enable_big_stack(miniscript)
 
 enable_testing()
 add_subdirectory(tests)
+add_subdirectory(bench)

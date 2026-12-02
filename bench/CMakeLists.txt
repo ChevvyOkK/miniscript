@@ -1,0 +1,4 @@
+add_executable(miniscript_bench bench.cpp)
+target_link_libraries(miniscript_bench PRIVATE miniscript_core)
+ms_enable_warnings(miniscript_bench)
+ms_enable_big_stack(miniscript_bench)
