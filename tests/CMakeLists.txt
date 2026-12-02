@@ -13,6 +13,7 @@ add_library(doctest::doctest ALIAS doctest)
 add_executable(miniscript_tests
   test_main.cpp
   test_lexer.cpp
+  test_parser.cpp
 )
 target_link_libraries(miniscript_tests PRIVATE miniscript_core doctest::doctest)
 # Warnings are on for the tests too, but not fatal: doctest's own header is not ours to police.

@@ -31,8 +31,11 @@ function(ms_enable_warnings target)
 endfunction()
 
 add_library(miniscript_core STATIC
+  src/ast_printer.cpp
   src/diagnostic.cpp
+  src/format.cpp
   src/lexer.cpp
+  src/parser.cpp
 )
 target_include_directories(miniscript_core PUBLIC src)
 ms_enable_warnings(miniscript_core)
