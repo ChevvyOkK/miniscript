@@ -160,6 +160,8 @@ private:
                 case TokenType::While:
                 case TokenType::For:
                 case TokenType::Return:
+                case TokenType::Break:
+                case TokenType::Continue:
                 case TokenType::Print:
                     return;
                 default:
@@ -226,7 +228,15 @@ private:
         consume(TokenType::RightParen, "expected ')' after parameters");
         const Token& open = consume(TokenType::LeftBrace, "expected '{' before function body");
         DepthGuard guard(functionDepth_);
-        decl->body = blockBody(open);
+        const int savedLoopDepth = loopDepth_;
+        loopDepth_ = 0;  // `break` inside a function body cannot leave an enclosing loop
+        try {
+            decl->body = blockBody(open);
+        } catch (...) {
+            loopDepth_ = savedLoopDepth;
+            throw;
+        }
+        loopDepth_ = savedLoopDepth;
         return decl;
     }
 
@@ -266,6 +276,9 @@ private:
         if (match(TokenType::Return)) {
             return returnStatement();
         }
+        if (match(TokenType::Break) || match(TokenType::Continue)) {
+            return jumpStatement();
+        }
         if (match(TokenType::LeftBrace)) {
             return block();
         }
@@ -300,6 +313,7 @@ private:
         const Span kw = previous().span;
         ExprPtr cond = expression();
         consume(TokenType::LeftBrace, "expected '{' after the 'while' condition");
+        DepthGuard loop(loopDepth_);
         StmtPtr body = block();
         return makeStmt(WhileStmt{std::move(cond), std::move(body)}, kw);
     }
@@ -311,6 +325,7 @@ private:
         consume(TokenType::In, "expected 'in' after the loop variable", "loops look like: for x in items { ... }");
         ExprPtr iterable = expression();
         consume(TokenType::LeftBrace, "expected '{' after the 'for' iterable");
+        DepthGuard loop(loopDepth_);
         StmtPtr body = block();
         return makeStmt(ForStmt{name, std::move(iterable), std::move(body)}, kw);
     }
@@ -326,6 +341,20 @@ private:
         }
         consume(TokenType::Semicolon, "expected ';' after return value", "add ';' at the end of the statement");
         return makeStmt(ReturnStmt{std::move(value)}, kw.span);
+    }
+
+    StmtPtr jumpStatement() {
+        const Token& kw = previous();
+        const bool isBreak = kw.type == TokenType::Break;
+        const Span span = kw.span;
+        if (loopDepth_ == 0) {
+            record(span, std::string("'") + (isBreak ? "break" : "continue") + "' outside of a loop");
+        }
+        consume(TokenType::Semicolon, std::string("expected ';' after '") + (isBreak ? "break" : "continue") + "'");
+        if (isBreak) {
+            return makeStmt(BreakStmt{}, span);
+        }
+        return makeStmt(ContinueStmt{}, span);
     }
 
     StmtPtr expressionStatement() {
@@ -502,6 +531,7 @@ private:
     std::vector<Diagnostic> diagnostics_;
     std::size_t current_ = 0;
     int functionDepth_ = 0;
+    int loopDepth_ = 0;
 };
 
 }  // namespace

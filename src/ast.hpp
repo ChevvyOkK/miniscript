@@ -127,10 +127,12 @@ struct FnStmt {
 struct ReturnStmt {
     ExprPtr value;  // may be null
 };
+struct BreakStmt {};
+struct ContinueStmt {};
 
 struct Stmt {
     using Node = std::variant<ExprStmt, PrintStmt, LetStmt, BlockStmt, IfStmt, WhileStmt, ForStmt, FnStmt,
-                              ReturnStmt>;
+                              ReturnStmt, BreakStmt, ContinueStmt>;
     Node node;
     Span span;
 };

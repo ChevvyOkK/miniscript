@@ -94,6 +94,8 @@ public:
         return "(for " + n.variable + " " + expr(*n.iterable) + " " + stmt(*n.body) + ")";
     }
     std::string operator()(const FnStmt& n) { return function(*n.decl); }
+    std::string operator()(const BreakStmt&) { return "(break)"; }
+    std::string operator()(const ContinueStmt&) { return "(continue)"; }
     std::string operator()(const ReturnStmt& n) {
         return "(return" + (n.value ? " " + expr(*n.value) : std::string()) + ")";
     }

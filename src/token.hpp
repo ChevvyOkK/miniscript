@@ -25,7 +25,7 @@ enum class TokenType {
     // literals
     Identifier, String, Number,
     // keywords
-    Let, Fn, If, Else, While, For, In, Return, True, False, Nil, And, Or, Print,
+    Let, Fn, If, Else, While, For, In, Return, Break, Continue, True, False, Nil, And, Or, Print,
     Eof
 };
 

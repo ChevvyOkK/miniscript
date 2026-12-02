@@ -30,6 +30,7 @@ TokenType keywordOrIdentifier(std::string_view text) {
         {"in", TokenType::In},         {"return", TokenType::Return}, {"true", TokenType::True},
         {"false", TokenType::False},   {"nil", TokenType::Nil},       {"and", TokenType::And},
         {"or", TokenType::Or},         {"print", TokenType::Print},
+        {"break", TokenType::Break},   {"continue", TokenType::Continue},
     };
     const auto it = keywords.find(text);
     return it == keywords.end() ? TokenType::Identifier : it->second;
@@ -296,6 +297,8 @@ const char* tokenTypeName(TokenType type) {
         case TokenType::For: name = "'for'"; break;
         case TokenType::In: name = "'in'"; break;
         case TokenType::Return: name = "'return'"; break;
+        case TokenType::Break: name = "'break'"; break;
+        case TokenType::Continue: name = "'continue'"; break;
         case TokenType::True: name = "'true'"; break;
         case TokenType::False: name = "'false'"; break;
         case TokenType::Nil: name = "'nil'"; break;

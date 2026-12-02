@@ -81,7 +81,7 @@ public:
     }
 
 private:
-    enum class Flow { Normal, Return };
+    enum class Flow { Normal, Return, Break, Continue };
 
     struct CallGuard {
         std::vector<TraceFrame>& stack;
@@ -123,8 +123,9 @@ private:
 
     Flow execBlock(const std::vector<StmtPtr>& body, const EnvPtr& env) {
         for (const StmtPtr& s : body) {
-            if (exec(*s, env) == Flow::Return) {
-                return Flow::Return;
+            const Flow flow = exec(*s, env);
+            if (flow != Flow::Normal) {
+                return flow;
             }
         }
         return Flow::Normal;
@@ -165,8 +166,12 @@ private:
 
     Flow execNode(const WhileStmt& n, const EnvPtr& env) {
         while (isTruthy(eval(*n.condition, env))) {
-            if (exec(*n.body, env) == Flow::Return) {
+            const Flow flow = exec(*n.body, env);
+            if (flow == Flow::Return) {
                 return Flow::Return;
+            }
+            if (flow == Flow::Break) {
+                break;
             }
         }
         return Flow::Normal;
@@ -185,8 +190,12 @@ private:
         if (const ListPtr* lp = std::get_if<ListPtr>(&iterable)) {
             const ListPtr list = *lp;
             for (std::size_t i = 0; i < list->items.size(); ++i) {  // size re-checked: the body may push
-                if (iterate(n, env, list->items[i]) == Flow::Return) {
+                const Flow flow = iterate(n, env, list->items[i]);
+                if (flow == Flow::Return) {
                     return Flow::Return;
+                }
+                if (flow == Flow::Break) {
+                    break;
                 }
             }
             return Flow::Normal;
@@ -194,8 +203,12 @@ private:
         if (const std::string* sp = std::get_if<std::string>(&iterable)) {
             const std::string text = *sp;
             for (const char c : text) {
-                if (iterate(n, env, Value{std::string(1, c)}) == Flow::Return) {
+                const Flow flow = iterate(n, env, Value{std::string(1, c)});
+                if (flow == Flow::Return) {
                     return Flow::Return;
+                }
+                if (flow == Flow::Break) {
+                    break;
                 }
             }
             return Flow::Normal;
@@ -206,8 +219,12 @@ private:
                 keys.push_back(entry.first);
             }
             for (const std::string& key : keys) {
-                if (iterate(n, env, Value{key}) == Flow::Return) {
+                const Flow flow = iterate(n, env, Value{key});
+                if (flow == Flow::Return) {
                     return Flow::Return;
+                }
+                if (flow == Flow::Break) {
+                    break;
                 }
             }
             return Flow::Normal;
@@ -220,6 +237,9 @@ private:
         env->define(n.decl->name, Value{std::make_shared<Closure>(Closure{n.decl, env})});
         return Flow::Normal;
     }
+
+    Flow execNode(const BreakStmt&, const EnvPtr&) { return Flow::Break; }
+    Flow execNode(const ContinueStmt&, const EnvPtr&) { return Flow::Continue; }
 
     Flow execNode(const ReturnStmt& n, const EnvPtr& env) {
         returnValue_ = n.value ? eval(*n.value, env) : Value{};
