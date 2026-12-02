@@ -22,6 +22,10 @@ public:
     virtual std::optional<std::string> run(const Program& program) = 0;
 };
 
-std::unique_ptr<Engine> makeEngine(Backend backend, std::ostream& out);
+struct EngineOptions {
+    bool gcStress = false;  // VM only: collect garbage after every allocation
+};
+
+std::unique_ptr<Engine> makeEngine(Backend backend, std::ostream& out, EngineOptions options = {});
 
 }  // namespace ms

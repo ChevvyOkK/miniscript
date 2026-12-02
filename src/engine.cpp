@@ -24,7 +24,7 @@ private:
 
 class VmEngine : public Engine {
 public:
-    explicit VmEngine(std::ostream& out) : vm_(out) {}
+    VmEngine(std::ostream& out, bool gcStress) : vm_(out, gcStress) {}
 
     std::optional<std::string> run(const Program& program) override { return vm_.run(program); }
 
@@ -34,9 +34,9 @@ private:
 
 }  // namespace
 
-std::unique_ptr<Engine> makeEngine(Backend backend, std::ostream& out) {
+std::unique_ptr<Engine> makeEngine(Backend backend, std::ostream& out, EngineOptions options) {
     if (backend == Backend::Vm) {
-        return std::make_unique<VmEngine>(out);
+        return std::make_unique<VmEngine>(out, options.gcStress);
     }
     return std::make_unique<TreeEngine>(out);
 }

@@ -147,7 +147,9 @@ VValue nativeRange(Heap& heap, VValue* args) {
 
 }  // namespace
 
-Vm::Vm(std::ostream& out) : out_(out), stack_(std::make_unique<VValue[]>(kStackSize)), sp_(stack_.get()) {
+Vm::Vm(std::ostream& out, bool gcStress)
+    : out_(out), stack_(std::make_unique<VValue[]>(kStackSize)), sp_(stack_.get()) {
+    heap_.setStress(gcStress);
     frames_.reserve(kMaxCallDepth + 2);
     defineNative("len", 1, nativeLen);
     defineNative("push", 2, nativePush);
@@ -391,6 +393,23 @@ void Vm::setIndex(const VValue& object, const VValue& key, const VValue& value) 
     fail(std::string("cannot assign into a value of type ") + typeName(object));
 }
 
+void Vm::collectGarbage() {
+    heap_.collect([this](Heap& heap) {
+        for (const VValue* slot = stack_.get(); slot < sp_; ++slot) {
+            heap.mark(*slot);
+        }
+        for (const auto& global : globals_) {
+            heap.mark(global.second);
+        }
+        for (const Frame& frame : frames_) {
+            heap.mark(frame.closure);
+        }
+        for (ObjUpvalue* up = openUpvalues_; up != nullptr; up = up->nextOpen) {
+            heap.mark(up);
+        }
+    });
+}
+
 VValue Vm::loop() {
     Frame* frame = &frames_.back();
     const std::uint8_t* ip = frame->ip;
@@ -402,6 +421,9 @@ VValue Vm::loop() {
     const auto readConstant = [&]() -> VValue { return frame->closure->function->chunk.constants[readShort()]; };
 
     for (;;) {
+        if (heap_.shouldCollect()) {
+            collectGarbage();  // safe point: every live value is on the stack, in globals or in a frame
+        }
         const auto op = static_cast<OpCode>(*ip++);
         frame->ip = ip;  // errors and calls read the current position from the frame
         switch (op) {

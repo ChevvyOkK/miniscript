@@ -89,7 +89,7 @@ int process(const std::string& source, const std::string& name, Mode mode, ms::E
     return kExitOk;
 }
 
-int runFile(const std::string& path, Mode mode, ms::Backend backend) {
+int runFile(const std::string& path, Mode mode, ms::Backend backend, ms::EngineOptions options) {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
         std::cerr << "miniscript: cannot open '" << path << "'\n";
@@ -97,7 +97,7 @@ int runFile(const std::string& path, Mode mode, ms::Backend backend) {
     }
     std::ostringstream buffer;
     buffer << in.rdbuf();
-    const std::unique_ptr<ms::Engine> engine = ms::makeEngine(backend, std::cout);
+    const std::unique_ptr<ms::Engine> engine = ms::makeEngine(backend, std::cout, options);
     return process(buffer.str(), path, mode, *engine);
 }
 
@@ -110,9 +110,9 @@ std::string completeLine(std::string line) {
     return line;
 }
 
-int runRepl(Mode mode, ms::Backend backend) {
+int runRepl(Mode mode, ms::Backend backend, ms::EngineOptions options) {
     std::cout << "MiniScript REPL. One statement per line; :quit to exit.\n";
-    const std::unique_ptr<ms::Engine> engine = ms::makeEngine(backend, std::cout);
+    const std::unique_ptr<ms::Engine> engine = ms::makeEngine(backend, std::cout, options);
     std::string line;
     for (;;) {
         std::cout << "> " << std::flush;
@@ -148,6 +148,7 @@ int runRepl(Mode mode, ms::Backend backend) {
 int main(int argc, char** argv) {
     Mode mode = Mode::Run;
     ms::Backend backend = ms::Backend::Vm;
+    ms::EngineOptions options;
     const char* file = nullptr;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--tokens") == 0) {
@@ -156,6 +157,8 @@ int main(int argc, char** argv) {
             mode = Mode::Ast;
         } else if (std::strcmp(argv[i], "--dis") == 0) {
             mode = Mode::Dis;
+        } else if (std::strcmp(argv[i], "--gc-stress") == 0) {
+            options.gcStress = true;
         } else if (std::strcmp(argv[i], "--backend=tree") == 0) {
             backend = ms::Backend::Tree;
         } else if (std::strcmp(argv[i], "--backend=vm") == 0) {
@@ -170,5 +173,5 @@ int main(int argc, char** argv) {
             return kExitUsage;
         }
     }
-    return file == nullptr ? runRepl(mode, backend) : runFile(file, mode, backend);
+    return file == nullptr ? runRepl(mode, backend, options) : runFile(file, mode, backend, options);
 }

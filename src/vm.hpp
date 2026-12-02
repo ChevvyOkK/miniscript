@@ -18,7 +18,7 @@ namespace ms {
 // between run() calls, which is what the REPL needs.
 class Vm {
 public:
-    explicit Vm(std::ostream& out);
+    explicit Vm(std::ostream& out, bool gcStress = false);
     ~Vm();
     Vm(const Vm&) = delete;
     Vm& operator=(const Vm&) = delete;
@@ -38,6 +38,7 @@ private:
 
     VValue execute(ObjFunction* script);
     VValue loop();
+    void collectGarbage();
 
     void push(VValue v) { *sp_++ = v; }
     VValue pop() { return *--sp_; }
