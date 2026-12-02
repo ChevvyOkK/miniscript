@@ -1,10 +1,14 @@
 include(FetchContent)
-set(DOCTEST_WITH_TESTS OFF CACHE BOOL "" FORCE)
-set(DOCTEST_NO_INSTALL ON CACHE BOOL "" FORCE)
+# doctest's own CMakeLists is outdated for CMake 4, and we only need the header,
+# so download without configuring and expose it as an interface target.
 FetchContent_Declare(doctest
   GIT_REPOSITORY https://github.com/doctest/doctest.git
-  GIT_TAG v2.4.11)
+  GIT_TAG v2.4.11
+  SOURCE_SUBDIR no-cmake-here)
 FetchContent_MakeAvailable(doctest)
+add_library(doctest INTERFACE)
+target_include_directories(doctest SYSTEM INTERFACE ${doctest_SOURCE_DIR})
+add_library(doctest::doctest ALIAS doctest)
 
 add_executable(miniscript_tests
   test_main.cpp
