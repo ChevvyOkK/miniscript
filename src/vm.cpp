@@ -413,7 +413,8 @@ VValue Vm::loop() {
             case OpCode::GetLocal: push(frame->slots[readByte()]); break;
             case OpCode::SetLocal: frame->slots[readByte()] = peek(0); break;
             case OpCode::GetGlobal: {
-                const std::string& name = stringOf(readConstant());
+                const VValue nameValue = readConstant();
+                const std::string& name = stringOf(nameValue);
                 const auto it = globals_.find(name);
                 if (it == globals_.end()) {
                     fail("undefined variable '" + name + "'", "declare it first with: let " + name + " = ...;");
@@ -427,7 +428,8 @@ VValue Vm::loop() {
                 break;
             }
             case OpCode::SetGlobal: {
-                const std::string& name = stringOf(readConstant());
+                const VValue nameValue = readConstant();
+                const std::string& name = stringOf(nameValue);
                 const auto it = globals_.find(name);
                 if (it == globals_.end()) {
                     fail("assignment to undefined variable '" + name + "'", "declare it first with: let " + name + " = ...;");
