@@ -16,6 +16,7 @@ add_executable(miniscript_tests
   test_parser.cpp
   test_interpreter.cpp
   test_golden.cpp
+  test_backends.cpp
 )
 target_link_libraries(miniscript_tests PRIVATE miniscript_core doctest::doctest)
 ms_enable_big_stack(miniscript_tests)

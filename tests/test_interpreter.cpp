@@ -260,3 +260,8 @@ TEST_CASE("runtime error rendering has a snippet and a stack trace") {
 TEST_CASE("printing deeply nested or self-containing lists terminates") {
     CHECK(run("let a = []; push(a, a); print a;") == "[[[[[[[[[...]]]]]]]]]\n");
 }
+
+TEST_CASE("break and continue in while and for loops") {
+    CHECK(run("let i = 0; while true { i = i + 1; if i > 3 { break; } if i == 2 { continue; } print i; }") == "1\n3\n");
+    CHECK(run("for x in range(0, 5) { if x == 1 { continue; } if x == 3 { break; } print x; }") == "0\n2\n");
+}

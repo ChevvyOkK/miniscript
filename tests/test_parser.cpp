@@ -189,3 +189,21 @@ TEST_CASE("empty program") {
     CHECK(r.diagnostics.empty());
     CHECK(r.program.empty());
 }
+
+TEST_CASE("break and continue") {
+    CHECK(ast("while true { if a { break; } continue; }") == "(while true (block (if a (block (break))) (continue)))");
+    CHECK(ast("for x in xs { break; }") == "(for x xs (block (break)))");
+}
+
+TEST_CASE("break and continue outside a loop are diagnostics") {
+    const ms::ParseResult r = ms::parse("break;\ncontinue;");
+    REQUIRE(r.diagnostics.size() == 2);
+    CHECK(r.diagnostics[0].message == "'break' outside of a loop");
+    CHECK(r.diagnostics[1].message == "'continue' outside of a loop");
+}
+
+TEST_CASE("break inside a function declared in a loop does not leave the loop") {
+    const ms::ParseResult r = ms::parse("while true { fn f() { break; } }");
+    REQUIRE(r.diagnostics.size() == 1);
+    CHECK(r.diagnostics[0].message == "'break' outside of a loop");
+}
