@@ -42,8 +42,16 @@ jobs:
         run: cmake --build build --parallel
       - name: Test
         env:
-          # LeakSanitizer is off until the GC milestone: reference-counted
-          # closures that capture their own environment form cycles (see README).
-          ASAN_OPTIONS: detect_leaks=0
+          # LeakSanitizer is on: the VM heap frees everything it owns, and the
+          # tree-walker breaks its closure/scope cycles when the interpreter is destroyed.
+          ASAN_OPTIONS: detect_leaks=1
           UBSAN_OPTIONS: print_stacktrace=1
         run: ctest --test-dir build --output-on-failure -V
+      - name: Examples under GC stress (VM collects after every allocation)
+        env:
+          ASAN_OPTIONS: detect_leaks=1
+        run: |
+          for f in examples/*.ms; do
+            echo "== $f"
+            ./build/miniscript --backend=vm --gc-stress "$f" | diff - "${f%.ms}.out"
+          done
