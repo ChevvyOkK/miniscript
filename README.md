@@ -150,6 +150,23 @@ ctest --test-dir build --build-config Release --output-on-failure
 - Linux Clang с AddressSanitizer + UBSan + **LeakSanitizer**, плюс все примеры под `--gc-stress`;
 - отдельное задание с бенчмарками.
 
+### Fuzzing парсера
+
+Сборка требует Clang с libFuzzer, ASan и UBSan. CI начинает с примеров языка и выполняет 20 000 входов.
+
+```bash
+cmake -S . -B fuzz-build -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMS_FUZZ_PARSER=ON
+cmake --build fuzz-build --target miniscript_parser_fuzz --parallel
+mkdir -p fuzz-results/corpus
+cp examples/*.ms fuzz-results/corpus/
+./fuzz-build/miniscript_parser_fuzz -seed=4529 -max_len=4096 -timeout=5 -runs=20000 -artifact_prefix=fuzz-results/ fuzz-results/corpus
+```
+
+Прогон проверяет границы и порядок диагностик, их форматирование и обход успешно разобранного AST.
+Сохранённый вход можно передать программе вместо каталога корпуса. Исполнение MiniScript в этот прогон не входит.
+На Windows x64 подойдёт LLVM-MinGW с libFuzzer в комплекте. При конфигурации укажите его `clang++.exe`,
+добавьте `bin` этого тулчейна в `PATH` и запускайте `miniscript_parser_fuzz.exe`.
+
 ## Бенчмарки
 
 Tree-walker против байткодовой VM, одни и те же программы, лучшее из 3 запусков, сборка Release. Запуск на GitHub-hosted runner `ubuntu-latest` (4 vCPU, 16 ГБ; CPU в этом запуске AMD EPYC 7763; gcc 15.2.0; железо раннеров GitHub меняется от запуска к запуску, поэтому смотрите на отношение, а не на миллисекунды). Исходники программ: [bench/bench.cpp](bench/bench.cpp). Вывод обоих бэкендов сверяется, при расхождении бенчмарк падает.
