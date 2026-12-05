@@ -63,6 +63,19 @@ stack trace (most recent call last):
 
 ## Использование
 
+После сборки `cmake --build build --config Release` команда
+`cpack --config build/CPackConfig.cmake -C Release -G ZIP -B dist` создаёт архив с CLI и примерами.
+Windows и Linux получают такие архивы в артефактах CI. Из корня распакованного архива:
+
+```bash
+./bin/miniscript examples/closures.ms
+./bin/miniscript --backend=tree examples/closures.ms
+./bin/miniscript --dis examples/closures.ms
+```
+
+На Windows используйте `./bin/miniscript.exe`. Первые две команды должны дать одинаковый вывод,
+его эталон лежит в `examples/closures.out`. Третья команда показывает инструкции VM.
+
 ```
 miniscript file.ms                # выполнить (бэкенд vm по умолчанию)
 miniscript --backend=tree file.ms # выполнить tree-walker-ом
