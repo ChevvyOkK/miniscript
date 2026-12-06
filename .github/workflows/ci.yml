@@ -30,6 +30,16 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Test
         run: ctest --test-dir build --build-config Release --output-on-failure -V
+      - name: Package CLI and examples
+        if: matrix.name != 'linux-clang'
+        run: cpack --config build/CPackConfig.cmake -C Release -G ZIP -B dist
+      - name: Upload binary package
+        if: matrix.name != 'linux-clang'
+        uses: actions/upload-artifact@v4
+        with:
+          name: miniscript-${{ matrix.name }}
+          path: dist/*.zip
+          if-no-files-found: error
 
   sanitizers:
     name: linux-asan-ubsan
@@ -78,3 +88,23 @@ jobs:
         with:
           name: bench-results
           path: bench.md
+
+  parser-fuzz:
+    name: Parser fuzzing (Clang + ASan/UBSan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B fuzz-build -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMS_FUZZ_PARSER=ON
+      - run: cmake --build fuzz-build --target miniscript_parser_fuzz --parallel
+      - name: Seed the corpus and fuzz
+        run: |
+          mkdir -p fuzz-results/corpus
+          cp examples/*.ms fuzz-results/corpus/
+          ./fuzz-build/miniscript_parser_fuzz -seed=4529 -max_len=4096 -timeout=5 -runs=20000 -artifact_prefix=fuzz-results/ fuzz-results/corpus
+      - name: Preserve failing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: miniscript-fuzz-failure
+          path: fuzz-results/*-*
+          if-no-files-found: ignore

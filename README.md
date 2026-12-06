@@ -63,6 +63,19 @@ stack trace (most recent call last):
 
 ## Использование
 
+После сборки `cmake --build build --config Release` команда
+`cpack --config build/CPackConfig.cmake -C Release -G ZIP -B dist` создаёт архив с CLI и примерами.
+Windows и Linux получают такие архивы в артефактах CI. Из корня распакованного архива:
+
+```bash
+./bin/miniscript examples/closures.ms
+./bin/miniscript --backend=tree examples/closures.ms
+./bin/miniscript --dis examples/closures.ms
+```
+
+На Windows используйте `./bin/miniscript.exe`. Первые две команды должны дать одинаковый вывод,
+его эталон лежит в `examples/closures.out`. Третья команда показывает инструкции VM.
+
 ```
 miniscript file.ms                # выполнить (бэкенд vm по умолчанию)
 miniscript --backend=tree file.ms # выполнить tree-walker-ом
@@ -136,6 +149,23 @@ ctest --test-dir build --build-config Release --output-on-failure
 - Linux GCC, Linux Clang, Windows MSVC (Release, предупреждения как ошибки);
 - Linux Clang с AddressSanitizer + UBSan + **LeakSanitizer**, плюс все примеры под `--gc-stress`;
 - отдельное задание с бенчмарками.
+
+### Fuzzing парсера
+
+Сборка требует Clang с libFuzzer, ASan и UBSan. CI начинает с примеров языка и выполняет 20 000 входов.
+
+```bash
+cmake -S . -B fuzz-build -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo -DMS_FUZZ_PARSER=ON
+cmake --build fuzz-build --target miniscript_parser_fuzz --parallel
+mkdir -p fuzz-results/corpus
+cp examples/*.ms fuzz-results/corpus/
+./fuzz-build/miniscript_parser_fuzz -seed=4529 -max_len=4096 -timeout=5 -runs=20000 -artifact_prefix=fuzz-results/ fuzz-results/corpus
+```
+
+Прогон проверяет границы и порядок диагностик, их форматирование и обход успешно разобранного AST.
+Сохранённый вход можно передать программе вместо каталога корпуса. Исполнение MiniScript в этот прогон не входит.
+На Windows x64 подойдёт LLVM-MinGW с libFuzzer в комплекте. При конфигурации укажите его `clang++.exe`,
+добавьте `bin` этого тулчейна в `PATH` и запускайте `miniscript_parser_fuzz.exe`.
 
 ## Бенчмарки
 
